@@ -60,6 +60,9 @@ html[data-theme="dark"] .warn{background:#3a2f10;color:#f0d48a;border-color:#6b5
 @media (prefers-color-scheme:dark){html[data-theme="system"] .warn{background:#3a2f10;color:#f0d48a;border-color:#6b5510}}
 .err{color:var(--danger);font-size:.92rem;min-height:1.2em;margin-top:10px}
 .okmsg{color:var(--ok);font-size:.92rem;min-height:1.2em;margin-top:10px}
+.match{font-size:.9rem;font-weight:600;min-height:1.2em;margin-top:8px}
+.match.ok{color:var(--ok)}
+.match.bad{color:var(--danger)}
 .entry{border:1px solid var(--border);border-radius:13px;padding:13px 14px;margin-top:11px;background:var(--surface)}
 .entry h3{margin:0 0 3px;font-size:1.02rem;word-break:break-word}
 .entry .meta{font-size:.87rem;color:var(--muted);word-break:break-all}
@@ -114,6 +117,7 @@ h2{margin:2px 0 4px;font-size:1.15rem}
       <input id="setup-pw2" type="password" autocomplete="new-password">
       <button class="eye-btn" type="button" data-eye="setup-pw2" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
+    <div class="match" id="setup-match" aria-live="polite"></div>
     <div class="err" id="setup-err"></div>
     <button class="btn" id="setup-create" type="button">Create vault</button>
     <div class="divider"></div>
@@ -217,6 +221,7 @@ h2{margin:2px 0 4px;font-size:1.15rem}
       <input id="ch-new2" type="password" autocomplete="new-password">
       <button class="eye-btn" type="button" data-eye="ch-new2" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
+    <div class="match" id="ch-match" aria-live="polite"></div>
     <div class="err" id="ch-err"></div>
     <div class="okmsg" id="ch-ok"></div>
     <button class="btn secondary" id="ch-btn" type="button">Change master password</button>
@@ -438,6 +443,24 @@ $("theme-btn").addEventListener("click", () => {
 });
 applyTheme(localStorage.getItem(THEME_KEY) || "system");
 
+/* ---------------- Live "passwords match" indicators ----------------
+   Additive only: shows match state while typing. The submit-time
+   mismatch blocks in the create / change handlers stay as they are. */
+function wireMatchCheck(aId, bId, outId){
+  const a = $(aId), b = $(bId), out = $(outId);
+  function update(){
+    if (!a.value || !b.value) { out.textContent = ""; out.className = "match"; return; }
+    if (a.value === b.value) { out.textContent = "✓ Passwords match"; out.className = "match ok"; }
+    else { out.textContent = "✗ Passwords don't match"; out.className = "match bad"; }
+  }
+  a.addEventListener("input", update);
+  b.addEventListener("input", update);
+  update();
+  return update;
+}
+const refreshSetupMatch = wireMatchCheck("setup-pw", "setup-pw2", "setup-match");
+const refreshChMatch = wireMatchCheck("ch-new", "ch-new2", "ch-match");
+
 /* ---------------- Setup ---------------- */
 $("setup-create").addEventListener("click", async () => {
   const pw = $("setup-pw").value, pw2 = $("setup-pw2").value;
@@ -449,6 +472,7 @@ $("setup-create").addEventListener("click", async () => {
     pkg = made.pkg; vaultKey = made.vaultKey; entries = [];
     savePkg();
     $("setup-pw").value = ""; $("setup-pw2").value = "";
+    refreshSetupMatch();
     renderEntries(); show("vault-screen");
   } catch (e) { err.textContent = "Something went wrong creating the vault. Please try again."; }
 });
@@ -733,6 +757,7 @@ $("ch-btn").addEventListener("click", async () => {
   pkg = await rewrapForNewPassword(pkg, vaultKey, nw);
   savePkg();
   $("ch-cur").value = ""; $("ch-new").value = ""; $("ch-new2").value = "";
+  refreshChMatch();
   ok.textContent = "Master password changed. Your entries and fingerprint unlock are unchanged; backups you export from now on use the new password.";
 });
 
