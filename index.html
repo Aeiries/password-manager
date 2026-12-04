@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Password Manager</title>
+<meta name="description" content="A private, offline password vault. Your data stays encrypted on your device.">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-soft:#dbeafe;
+  --bg:#f4f6fb; --surface:#ffffff; --surface-2:#eef2f9;
+  --text:#17202e; --muted:#5d6b82; --border:#d7deeb;
+  --danger:#c62828; --ok:#1b7f4d; --shadow:0 8px 30px rgba(23,32,46,.12);
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --bg:#0d1320; --surface:#16203a; --surface-2:#1d2a49;
+  --text:#e8edf7; --muted:#9fb0cc; --border:#2c3c61;
+  --blue-soft:#1e3a6e; color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  html[data-theme="system"]{
+    --bg:#0d1320; --surface:#16203a; --surface-2:#1d2a49;
+    --text:#e8edf7; --muted:#9fb0cc; --border:#2c3c61;
+    --blue-soft:#1e3a6e; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface);
+  border:1px solid var(--border);border-radius:10px;padding:11px 12px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px}
+label{display:block;font-size:.86rem;font-weight:600;color:var(--muted);margin:14px 0 5px}
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 60px}
+header.top{display:flex;align-items:center;gap:12px;padding:8px 0 4px}
+header.top img{width:44px;height:44px;border-radius:11px}
+header.top h1{font-size:1.35rem;margin:0;flex:1}
+.icon-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);
+  border-radius:10px;padding:9px 12px;font-size:.9rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:20px;box-shadow:var(--shadow);margin-top:16px}
+.btn{background:var(--blue);color:#fff;border:none;border-radius:11px;
+  padding:12px 16px;font-weight:650;width:100%;margin-top:16px}
+.btn:hover{background:var(--blue-dark)}
+.btn.secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:var(--danger)}
+.btn.small{width:auto;margin-top:0;padding:8px 12px;font-size:.88rem}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.note{font-size:.9rem;color:var(--muted);line-height:1.5}
+.warn{background:#fff7e0;border:1px solid #e3c86a;color:#6b5510;border-radius:10px;
+  padding:10px 12px;font-size:.9rem;line-height:1.45;margin-top:14px}
+html[data-theme="dark"] .warn{background:#3a2f10;color:#f0d48a;border-color:#6b5510}
+@media (prefers-color-scheme:dark){html[data-theme="system"] .warn{background:#3a2f10;color:#f0d48a;border-color:#6b5510}}
+.err{color:var(--danger);font-size:.92rem;min-height:1.2em;margin-top:10px}
+.okmsg{color:var(--ok);font-size:.92rem;min-height:1.2em;margin-top:10px}
+.entry{border:1px solid var(--border);border-radius:13px;padding:13px 14px;margin-top:11px;background:var(--surface)}
+.entry h3{margin:0 0 3px;font-size:1.02rem;word-break:break-word}
+.entry .meta{font-size:.87rem;color:var(--muted);word-break:break-all}
+.entry .acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{background:var(--blue-soft);color:var(--text);border:none;border-radius:999px;
+  padding:6px 11px;font-size:.82rem;font-weight:600}
+.chip.plain{background:var(--surface-2);border:1px solid var(--border)}
+.pw-row{display:flex;gap:8px;align-items:center}
+.pw-row input{flex:1}
+.pw-row button{flex:0 0 auto}
+input[type="range"]{padding:0}
+.gen-out{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+#update-banner{display:none;background:var(--blue);color:#fff;border-radius:12px;
+  padding:12px 14px;margin-top:14px;align-items:center;gap:10px}
+#update-banner button{background:#fff;color:var(--blue-dark);border:none;border-radius:8px;padding:7px 12px;font-weight:700}
+footer{text-align:center;color:var(--muted);font-size:.85rem;margin-top:28px}
+.hidden{display:none !important}
+h2{margin:2px 0 4px;font-size:1.15rem}
+.divider{border-top:1px solid var(--border);margin:20px 0 4px}
+.search{margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="icon-192.png" alt="">
+    <h1>Password Manager</h1>
+    <button class="icon-btn" id="theme-btn" type="button" title="Switch light / dark">🌙 Theme</button>
+  </header>
+
+  <div id="update-banner"><span style="flex:1">This app was updated.</span><button id="update-reload" type="button">Reload</button></div>
+
+  <!-- ============ SETUP (first run) ============ -->
+  <section id="setup-screen" class="card hidden">
+    <h2>Create your vault</h2>
+    <p class="note">This app keeps your passwords in an <strong>encrypted vault on this device only</strong>. Nothing is sent anywhere, and the app ships with no data in it.</p>
+    <div class="warn">Choose a master password you will remember. <strong>If you forget it, the vault cannot be recovered</strong> — not by this app, not by anyone. Your backup file is protected by this same password.</div>
+    <label for="setup-pw">Master password (at least 8 characters; 12 or more is better)</label>
+    <input id="setup-pw" type="password" autocomplete="new-password">
+    <label for="setup-pw2">Type it again</label>
+    <input id="setup-pw2" type="password" autocomplete="new-password">
+    <div class="err" id="setup-err"></div>
+    <button class="btn" id="setup-create" type="button">Create vault</button>
+    <div class="divider"></div>
+    <p class="note">Already have a backup file from this app?</p>
+    <button class="btn secondary" id="setup-import-btn" type="button">Import backup file</button>
+    <input type="file" id="setup-import-file" accept=".json,application/json" class="hidden">
+  </section>
+
+  <!-- ============ UNLOCK ============ -->
+  <section id="unlock-screen" class="card hidden">
+    <h2>Unlock your vault</h2>
+    <p class="note">Your vault is locked. Unlock it with your master password<span id="unlock-fp-note">, or with your fingerprint if you turned that on</span>.</p>
+    <label for="unlock-pw">Master password</label>
+    <input id="unlock-pw" type="password" autocomplete="current-password">
+    <div class="err" id="unlock-err"></div>
+    <button class="btn" id="unlock-pw-btn" type="button">Unlock</button>
+    <button class="btn secondary hidden" id="unlock-fp-btn" type="button">🔑 Unlock with fingerprint</button>
+    <div class="divider"></div>
+    <button class="btn secondary" id="unlock-import-btn" type="button">Import a backup file instead</button>
+    <input type="file" id="unlock-import-file" accept=".json,application/json" class="hidden">
+    <p class="note">Importing replaces the vault on this device with the backup. You then unlock it with that backup's master password.</p>
+  </section>
+
+  <!-- ============ VAULT ============ -->
+  <section id="vault-screen" class="hidden">
+    <div class="row" style="margin-top:14px">
+      <button class="btn small" id="add-btn" type="button" style="flex:1">+ Add entry</button>
+      <button class="btn small secondary" id="settings-btn" type="button" style="flex:0 0 auto">⚙ Settings</button>
+      <button class="btn small secondary" id="lock-btn" type="button" style="flex:0 0 auto">Lock</button>
+    </div>
+    <input class="search" id="search" type="search" placeholder="Search name, username, category…">
+    <div id="entry-list"></div>
+    <p class="note hidden" id="empty-note" style="margin-top:18px;text-align:center">No entries yet. Tap “+ Add entry” to save your first login.</p>
+  </section>
+
+  <!-- ============ ENTRY EDITOR ============ -->
+  <section id="editor-screen" class="card hidden">
+    <h2 id="editor-title">Add entry</h2>
+    <label for="f-name">Name / site</label>
+    <input id="f-name" type="text" autocomplete="off" placeholder="e.g. My Bank">
+    <label for="f-user">Username / email</label>
+    <input id="f-user" type="text" autocomplete="off">
+    <label for="f-pass">Password</label>
+    <div class="pw-row">
+      <input id="f-pass" type="password" autocomplete="new-password">
+      <button class="icon-btn" id="f-pass-toggle" type="button">Show</button>
+    </div>
+    <button class="btn secondary" id="gen-open" type="button">🎲 Generate a strong password</button>
+    <div id="gen-box" class="hidden">
+      <label for="gen-len">Length: <span id="gen-len-val">16</span></label>
+      <input id="gen-len" type="range" min="8" max="32" value="16">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--text)">
+        <input id="gen-sym" type="checkbox" checked style="width:auto"> Include symbols (!@#$…)
+      </label>
+      <div class="pw-row" style="margin-top:10px">
+        <input id="gen-out" class="gen-out" type="text" readonly>
+        <button class="icon-btn" id="gen-again" type="button">New</button>
+      </div>
+      <button class="btn small" id="gen-use" type="button" style="margin-top:10px">Use this password</button>
+    </div>
+    <label for="f-url">Website</label>
+    <input id="f-url" type="text" inputmode="url" autocomplete="off" placeholder="example.com">
+    <label for="f-cat">Category</label>
+    <input id="f-cat" type="text" autocomplete="off" placeholder="e.g. Banking, Email, Shopping">
+    <label for="f-notes">Notes</label>
+    <textarea id="f-notes" rows="3"></textarea>
+    <div class="err" id="editor-err"></div>
+    <button class="btn" id="editor-save" type="button">Save entry</button>
+    <button class="btn danger hidden" id="editor-delete" type="button">Delete this entry</button>
+    <button class="btn secondary" id="editor-cancel" type="button">Cancel</button>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings-screen" class="card hidden">
+    <h2>Settings</h2>
+
+    <div class="divider"></div>
+    <h2 style="font-size:1rem">Fingerprint unlock</h2>
+    <p class="note" id="fp-status">Checking this device…</p>
+    <button class="btn secondary" id="fp-enable" type="button">Enable fingerprint unlock</button>
+    <button class="btn secondary hidden" id="fp-disable" type="button">Turn off fingerprint unlock</button>
+    <p class="note">Fingerprint unlock uses your device's built-in security (WebAuthn). Your master password still works, and it's the only way in on a new phone or from a backup file.</p>
+
+    <div class="divider"></div>
+    <h2 style="font-size:1rem">Change master password</h2>
+    <label for="ch-cur">Current master password</label>
+    <input id="ch-cur" type="password" autocomplete="current-password">
+    <label for="ch-new">New master password (at least 8 characters)</label>
+    <input id="ch-new" type="password" autocomplete="new-password">
+    <label for="ch-new2">New password again</label>
+    <input id="ch-new2" type="password" autocomplete="new-password">
+    <div class="err" id="ch-err"></div>
+    <div class="okmsg" id="ch-ok"></div>
+    <button class="btn secondary" id="ch-btn" type="button">Change master password</button>
+
+    <div class="divider"></div>
+    <h2 style="font-size:1rem">Backup</h2>
+    <p class="note">Your backup file contains <strong>only your encrypted vault</strong> — no readable passwords. It's protected by your master password. Keep it somewhere safe; anyone with the file still needs your master password to open it.</p>
+    <button class="btn secondary" id="export-btn" type="button">Export encrypted backup</button>
+    <button class="btn secondary" id="settings-import-btn" type="button">Import backup (replaces this vault)</button>
+    <input type="file" id="settings-import-file" accept=".json,application/json" class="hidden">
+
+    <div class="divider"></div>
+    <button class="btn" id="settings-back" type="button">Back to vault</button>
+  </section>
+
+  <footer>Your passwords never leave this device unencrypted.<br>© @Aeiries</footer>
+</div>
+<script>
+"use strict";
+/* =====================================================================
+   Password Manager — encrypted on-device vault.
+   No network calls. The master password is never stored or sent.
+   Storage holds ONLY: salts, IVs, a wrapped (encrypted) vault key,
+   the AES-GCM-encrypted vault blob, and fingerprint-slot metadata.
+   ===================================================================== */
+
+// === CRYPTO START ===
+const PBKDF2_ITERATIONS = 310000;
+const subtle = (typeof crypto !== "undefined" && crypto.subtle) ? crypto.subtle : null;
+
+function bufToB64(buf){
+  const bytes = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+function b64ToBuf(b64){
+  const s = atob(b64); const bytes = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  return bytes.buffer;
+}
+function randomBytes(n){
+  const a = new Uint8Array(n); crypto.getRandomValues(a); return a;
+}
+
+async function deriveKeyFromPassword(password, saltBuf, iterations){
+  const base = await subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return subtle.deriveKey(
+    { name: "PBKDF2", salt: saltBuf, iterations: iterations, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+async function deriveKeyFromPrf(prfOutput){
+  const base = await subtle.importKey("raw", prfOutput, "HKDF", false, ["deriveKey"]);
+  return subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: new TextEncoder().encode("password-manager-fingerprint-v1") },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+async function generateVaultKey(){
+  return subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+}
+async function exportKeyRaw(key){ return subtle.exportKey("raw", key); }
+async function importKeyRaw(raw){
+  return subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+}
+
+/* Wrap = AES-GCM-encrypt the vault key's raw bytes under a wrapping key. */
+async function wrapVaultKey(vaultKey, wrappingKey){
+  const iv = randomBytes(12);
+  const raw = await exportKeyRaw(vaultKey);
+  const wrapped = await subtle.encrypt({ name: "AES-GCM", iv: iv }, wrappingKey, raw);
+  return { iv: bufToB64(iv), data: bufToB64(wrapped) };
+}
+async function unwrapVaultKey(wrapped, wrappingKey){
+  const raw = await subtle.decrypt(
+    { name: "AES-GCM", iv: new Uint8Array(b64ToBuf(wrapped.iv)) },
+    wrappingKey, b64ToBuf(wrapped.data));
+  return importKeyRaw(raw);
+}
+
+async function encryptEntries(vaultKey, entries){
+  const iv = randomBytes(12);
+  const plain = new TextEncoder().encode(JSON.stringify({ entries: entries }));
+  const ct = await subtle.encrypt({ name: "AES-GCM", iv: iv }, vaultKey, plain);
+  return { iv: bufToB64(iv), data: bufToB64(ct) };
+}
+async function decryptEntries(vaultKey, blob){
+  const plain = await subtle.decrypt(
+    { name: "AES-GCM", iv: new Uint8Array(b64ToBuf(blob.iv)) },
+    vaultKey, b64ToBuf(blob.data));
+  const parsed = JSON.parse(new TextDecoder().decode(plain));
+  return Array.isArray(parsed.entries) ? parsed.entries : [];
+}
+
+/* Build a brand-new stored package. Returns { pkg, vaultKey }. */
+async function createVaultPackage(password){
+  const salt = randomBytes(16);
+  const pwKey = await deriveKeyFromPassword(password, salt, PBKDF2_ITERATIONS);
+  const vaultKey = await generateVaultKey();
+  const wrapped = await wrapVaultKey(vaultKey, pwKey);
+  const data = await encryptEntries(vaultKey, []);
+  return {
+    vaultKey: vaultKey,
+    pkg: {
+      app: "password-manager", version: 1,
+      pw: { salt: bufToB64(salt), iterations: PBKDF2_ITERATIONS, wrapIv: wrapped.iv, wrappedKey: wrapped.data },
+      data: data,
+      fp: null
+    }
+  };
+}
+
+/* Returns the vault key, or throws if the password is wrong. */
+async function unlockKeyWithPassword(pkg, password){
+  const pwKey = await deriveKeyFromPassword(password, b64ToBuf(pkg.pw.salt), pkg.pw.iterations);
+  return unwrapVaultKey({ iv: pkg.pw.wrapIv, data: pkg.pw.wrappedKey }, pwKey);
+}
+
+/* Re-wrap the same vault key under a new password (entries untouched). */
+async function rewrapForNewPassword(pkg, vaultKey, newPassword){
+  const salt = randomBytes(16);
+  const pwKey = await deriveKeyFromPassword(newPassword, salt, PBKDF2_ITERATIONS);
+  const wrapped = await wrapVaultKey(vaultKey, pwKey);
+  pkg.pw = { salt: bufToB64(salt), iterations: PBKDF2_ITERATIONS, wrapIv: wrapped.iv, wrappedKey: wrapped.data };
+  return pkg;
+}
+
+/* Fingerprint slot: wrap the vault key under a key derived from PRF output. */
+async function makeFingerprintSlot(vaultKey, credentialIdBuf, prfSaltBuf, prfOutput){
+  const fpKey = await deriveKeyFromPrf(prfOutput);
+  const wrapped = await wrapVaultKey(vaultKey, fpKey);
+  return {
+    credentialId: bufToB64(credentialIdBuf),
+    prfSalt: bufToB64(prfSaltBuf),
+    wrapIv: wrapped.iv, wrappedKey: wrapped.data
+  };
+}
+async function unlockKeyWithFingerprint(pkg, prfOutput){
+  const fpKey = await deriveKeyFromPrf(prfOutput);
+  return unwrapVaultKey({ iv: pkg.fp.wrapIv, data: pkg.fp.wrappedKey }, fpKey);
+}
+// === CRYPTO END ===
+
+/* ---------------- App state (memory only; cleared on lock) ---------------- */
+const STORE_KEY = "password-manager-vault-v1";
+const THEME_KEY = "password-manager-theme";
+let pkg = null;          // stored encrypted package (no plaintext in it)
+let vaultKey = null;     // CryptoKey, memory only
+let entries = [];        // decrypted entries, memory only
+let editingId = null;
+
+const $ = id => document.getElementById(id);
+const screens = ["setup-screen", "unlock-screen", "vault-screen", "editor-screen", "settings-screen"];
+function show(id){
+  screens.forEach(s => $(s).classList.toggle("hidden", s !== id));
+  window.scrollTo(0, 0);
+}
+function loadPkg(){
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    pkg = raw ? JSON.parse(raw) : null;
+    if (pkg && (pkg.app !== "password-manager" || !pkg.pw || !pkg.data)) pkg = null;
+  } catch (e) { pkg = null; }
+  return pkg;
+}
+function savePkg(){ localStorage.setItem(STORE_KEY, JSON.stringify(pkg)); }
+async function persistEntries(){
+  pkg.data = await encryptEntries(vaultKey, entries);
+  savePkg();
+}
+function lock(){
+  vaultKey = null; entries = []; editingId = null;
+  $("unlock-pw").value = ""; $("search").value = ""; $("entry-list").innerHTML = "";
+  if (pkg) { refreshUnlockScreen(); show("unlock-screen"); } else { show("setup-screen"); }
+}
+function refreshUnlockScreen(){
+  const hasFp = !!(pkg && pkg.fp);
+  $("unlock-fp-btn").classList.toggle("hidden", !hasFp);
+  $("unlock-fp-note").style.display = hasFp ? "" : "none";
+  $("unlock-err").textContent = "";
+}
+
+/* ---------------- Theme ---------------- */
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t || "system");
+}
+$("theme-btn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const dark = cur === "dark" || (cur === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const next = dark ? "light" : "dark";
+  localStorage.setItem(THEME_KEY, next); applyTheme(next);
+});
+applyTheme(localStorage.getItem(THEME_KEY) || "system");
+
+/* ---------------- Setup ---------------- */
+$("setup-create").addEventListener("click", async () => {
+  const pw = $("setup-pw").value, pw2 = $("setup-pw2").value;
+  const err = $("setup-err"); err.textContent = "";
+  if (pw.length < 8) { err.textContent = "Master password needs at least 8 characters (12 or more is better)."; return; }
+  if (pw !== pw2) { err.textContent = "The two passwords don't match."; return; }
+  try {
+    const made = await createVaultPackage(pw);
+    pkg = made.pkg; vaultKey = made.vaultKey; entries = [];
+    savePkg();
+    $("setup-pw").value = ""; $("setup-pw2").value = "";
+    renderEntries(); show("vault-screen");
+  } catch (e) { err.textContent = "Something went wrong creating the vault. Please try again."; }
+});
+
+/* ---------------- Unlock with password ---------------- */
+async function tryPasswordUnlock(){
+  const err = $("unlock-err"); err.textContent = "";
+  const pw = $("unlock-pw").value;
+  if (!pw) { err.textContent = "Type your master password."; return; }
+  try {
+    vaultKey = await unlockKeyWithPassword(pkg, pw);
+    entries = await decryptEntries(vaultKey, pkg.data);
+    $("unlock-pw").value = "";
+    renderEntries(); show("vault-screen");
+  } catch (e) {
+    vaultKey = null; entries = [];
+    err.textContent = "That password didn't open this vault. Check it and try again.";
+  }
+}
+$("unlock-pw-btn").addEventListener("click", tryPasswordUnlock);
+$("unlock-pw").addEventListener("keydown", e => { if (e.key === "Enter") tryPasswordUnlock(); });
+
+/* ---------------- Fingerprint (WebAuthn + PRF) ---------------- */
+function prfSupportedBasics(){
+  return !!(window.PublicKeyCredential && navigator.credentials &&
+            typeof navigator.credentials.create === "function");
+}
+async function fingerprintEnroll(){
+  const status = $("fp-status");
+  if (!prfSupportedBasics()) {
+    status.textContent = "Fingerprint unlock isn't available in this browser — it needs WebAuthn. Password unlock still works.";
+    return;
+  }
+  const prfSalt = randomBytes(32);
+  const challenge = randomBytes(32);
+  let cred;
+  try {
+    cred = await navigator.credentials.create({ publicKey: {
+      challenge: challenge,
+      rp: { name: "Password Manager" },
+      user: { id: randomBytes(16), name: "vault", displayName: "Password Manager vault" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
+      timeout: 60000,
+      extensions: { prf: { eval: { first: prfSalt } } }
+    }});
+  } catch (e) {
+    status.textContent = "Fingerprint setup was cancelled or isn't available on this device. Password unlock still works.";
+    return;
+  }
+  const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+  if (!ext.prf || ext.prf.enabled !== true) {
+    status.textContent = "This device/browser doesn't support the fingerprint encryption this app needs (WebAuthn PRF), so fingerprint unlock can't be turned on here. Password unlock still works.";
+    return;
+  }
+  const prfOutput = await fingerprintPrfEval(cred.rawId, prfSalt);
+  if (!prfOutput) {
+    status.textContent = "Couldn't get a fingerprint reading from this device, so fingerprint unlock wasn't turned on. Password unlock still works.";
+    return;
+  }
+  try {
+    pkg.fp = await makeFingerprintSlot(vaultKey, cred.rawId, prfSalt, prfOutput);
+    savePkg();
+    status.textContent = "Fingerprint unlock is ON for this device.";
+    $("fp-enable").classList.add("hidden"); $("fp-disable").classList.remove("hidden");
+  } catch (e) {
+    status.textContent = "Something went wrong saving fingerprint unlock. It was not turned on.";
+  }
+}
+async function fingerprintPrfEval(credentialIdBuf, prfSaltBuf){
+  try {
+    const assertion = await navigator.credentials.get({ publicKey: {
+      challenge: randomBytes(32),
+      allowCredentials: [{ type: "public-key", id: credentialIdBuf }],
+      userVerification: "required",
+      timeout: 60000,
+      extensions: { prf: { eval: { first: prfSaltBuf } } }
+    }});
+    const ext = assertion.getClientExtensionResults ? assertion.getClientExtensionResults() : {};
+    if (ext.prf && ext.prf.results && ext.prf.results.first) return ext.prf.results.first;
+    return null;
+  } catch (e) { return null; }
+}
+async function fingerprintUnlock(){
+  const err = $("unlock-err"); err.textContent = "";
+  if (!pkg || !pkg.fp) return;
+  const prfOutput = await fingerprintPrfEval(b64ToBuf(pkg.fp.credentialId), b64ToBuf(pkg.fp.prfSalt));
+  if (!prfOutput) {
+    err.textContent = "Fingerprint unlock didn't work here. Use your master password instead.";
+    return;
+  }
+  try {
+    vaultKey = await unlockKeyWithFingerprint(pkg, prfOutput);
+    entries = await decryptEntries(vaultKey, pkg.data);
+    renderEntries(); show("vault-screen");
+  } catch (e) {
+    vaultKey = null; entries = [];
+    err.textContent = "Fingerprint unlock didn't open this vault. Use your master password instead.";
+  }
+}
+$("unlock-fp-btn").addEventListener("click", fingerprintUnlock);
+$("fp-enable").addEventListener("click", fingerprintEnroll);
+$("fp-disable").addEventListener("click", () => {
+  pkg.fp = null; savePkg(); refreshFpSettings();
+});
+async function refreshFpSettings(){
+  const status = $("fp-status");
+  const hasFp = !!(pkg && pkg.fp);
+  $("fp-enable").classList.toggle("hidden", hasFp);
+  $("fp-disable").classList.toggle("hidden", !hasFp);
+  if (hasFp) { status.textContent = "Fingerprint unlock is ON for this device."; return; }
+  if (!prfSupportedBasics()) {
+    status.textContent = "Fingerprint unlock isn't available in this browser (WebAuthn not found). Password unlock still works.";
+    return;
+  }
+  try {
+    const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    status.textContent = avail
+      ? "Fingerprint unlock is off. Turn it on to unlock with your fingerprint on this device."
+      : "This device doesn't report a built-in fingerprint/face unlock for web apps. Password unlock still works.";
+  } catch (e) {
+    status.textContent = "Fingerprint unlock is off. You can try turning it on; if this device doesn't support it, you'll see a message and password unlock still works.";
+  }
+}
+
+/* ---------------- Entries UI ---------------- */
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function renderEntries(){
+  const q = $("search").value.trim().toLowerCase();
+  const list = $("entry-list"); list.innerHTML = "";
+  const shown = entries.filter(e => !q ||
+    (e.name + " " + e.username + " " + e.category).toLowerCase().includes(q));
+  $("empty-note").classList.toggle("hidden", entries.length !== 0);
+  shown.forEach(e => {
+    const div = document.createElement("div"); div.className = "entry";
+    let urlHtml = "";
+    if (e.url) {
+      const href = /^https?:\/\//i.test(e.url) ? e.url : "https://" + e.url;
+      urlHtml = ' · <a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">Open site</a>';
+    }
+    div.innerHTML =
+      "<h3>" + esc(e.name) + "</h3>" +
+      '<div class="meta">' + esc(e.username || "—") + urlHtml + "</div>" +
+      (e.category ? '<div class="meta">Category: ' + esc(e.category) + "</div>" : "") +
+      '<div class="acts">' +
+        '<button class="chip" data-act="copy-user">Copy username</button>' +
+        '<button class="chip" data-act="copy-pass">Copy password</button>' +
+        '<button class="chip" data-act="toggle">Show password</button>' +
+        '<button class="chip plain" data-act="edit">Edit</button>' +
+      "</div>" +
+      '<div class="meta pw-view hidden" style="margin-top:8px;font-family:ui-monospace,Menlo,Consolas,monospace"></div>' +
+      (e.notes ? '<div class="meta" style="margin-top:6px">' + esc(e.notes) + "</div>" : "");
+    div.querySelector('[data-act="copy-user"]').addEventListener("click", () => copyText(e.username, "Username copied."));
+    div.querySelector('[data-act="copy-pass"]').addEventListener("click", () => copyText(e.password, "Password copied."));
+    div.querySelector('[data-act="edit"]').addEventListener("click", () => openEditor(e.id));
+    const view = div.querySelector(".pw-view");
+    div.querySelector('[data-act="toggle"]').addEventListener("click", ev => {
+      const showing = !view.classList.contains("hidden");
+      if (showing) { view.classList.add("hidden"); view.textContent = ""; ev.target.textContent = "Show password"; }
+      else { view.textContent = e.password; view.classList.remove("hidden"); ev.target.textContent = "Hide password"; }
+    });
+    list.appendChild(div);
+  });
+  if (entries.length && !shown.length) {
+    list.innerHTML = '<p class="note" style="margin-top:16px;text-align:center">No entries match your search.</p>';
+  }
+}
+async function copyText(text, msg){
+  try { await navigator.clipboard.writeText(text || ""); toast(msg); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text || ""; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast(msg); } catch (e2) { toast("Copy didn't work on this device."); }
+    ta.remove();
+  }
+}
+let toastTimer = null;
+function toast(msg){
+  let t = $("toast");
+  if (!t) {
+    t = document.createElement("div"); t.id = "toast";
+    t.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--blue);color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;box-shadow:var(--shadow);z-index:50";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = "none"; }, 2200);
+}
+$("search").addEventListener("input", renderEntries);
+$("add-btn").addEventListener("click", () => openEditor(null));
+$("lock-btn").addEventListener("click", lock);
+$("settings-btn").addEventListener("click", () => { refreshFpSettings(); show("settings-screen"); });
+$("settings-back").addEventListener("click", () => show("vault-screen"));
+
+/* ---------------- Editor + generator ---------------- */
+function openEditor(id){
+  editingId = id;
+  const e = id ? entries.find(x => x.id === id) : null;
+  $("editor-title").textContent = e ? "Edit entry" : "Add entry";
+  $("f-name").value = e ? e.name : "";
+  $("f-user").value = e ? e.username : "";
+  $("f-pass").value = e ? e.password : "";
+  $("f-pass").type = "password"; $("f-pass-toggle").textContent = "Show";
+  $("f-url").value = e ? e.url : "";
+  $("f-cat").value = e ? e.category : "";
+  $("f-notes").value = e ? e.notes : "";
+  $("editor-err").textContent = "";
+  $("editor-delete").classList.toggle("hidden", !e);
+  $("gen-box").classList.add("hidden");
+  show("editor-screen");
+}
+$("f-pass-toggle").addEventListener("click", () => {
+  const f = $("f-pass");
+  const showIt = f.type === "password";
+  f.type = showIt ? "text" : "password";
+  $("f-pass-toggle").textContent = showIt ? "Hide" : "Show";
+});
+$("editor-cancel").addEventListener("click", () => { renderEntries(); show("vault-screen"); });
+$("editor-save").addEventListener("click", async () => {
+  const name = $("f-name").value.trim();
+  if (!name) { $("editor-err").textContent = "Give the entry a name or site."; return; }
+  const data = {
+    name: name,
+    username: $("f-user").value.trim(),
+    password: $("f-pass").value,
+    url: $("f-url").value.trim(),
+    category: $("f-cat").value.trim(),
+    notes: $("f-notes").value.trim()
+  };
+  if (editingId) {
+    const i = entries.findIndex(x => x.id === editingId);
+    if (i >= 0) entries[i] = Object.assign({}, entries[i], data);
+  } else {
+    data.id = bufToB64(randomBytes(12));
+    data.created = Date.now();
+    entries.push(data);
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  await persistEntries();
+  renderEntries(); show("vault-screen"); toast("Saved.");
+});
+$("editor-delete").addEventListener("click", async () => {
+  if (!editingId) return;
+  if (!window.confirm("Delete this entry for good?")) return;
+  entries = entries.filter(x => x.id !== editingId);
+  await persistEntries();
+  renderEntries(); show("vault-screen"); toast("Entry deleted.");
+});
+function generatePassword(){
+  const len = parseInt($("gen-len").value, 10);
+  const syms = $("gen-sym").checked;
+  let chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  if (syms) chars += "!@#$%^&*()-_=+[]{}?";
+  const arr = new Uint32Array(len); crypto.getRandomValues(arr);
+  let out = "";
+  for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+  return out;
+}
+$("gen-open").addEventListener("click", () => {
+  $("gen-box").classList.toggle("hidden");
+  $("gen-out").value = generatePassword();
+});
+$("gen-len").addEventListener("input", () => {
+  $("gen-len-val").textContent = $("gen-len").value;
+  $("gen-out").value = generatePassword();
+});
+$("gen-sym").addEventListener("change", () => { $("gen-out").value = generatePassword(); });
+$("gen-again").addEventListener("click", () => { $("gen-out").value = generatePassword(); });
+$("gen-use").addEventListener("click", () => {
+  $("f-pass").value = $("gen-out").value;
+  $("f-pass").type = "text"; $("f-pass-toggle").textContent = "Hide";
+});
+
+/* ---------------- Change master password ---------------- */
+$("ch-btn").addEventListener("click", async () => {
+  const err = $("ch-err"), ok = $("ch-ok");
+  err.textContent = ""; ok.textContent = "";
+  const cur = $("ch-cur").value, nw = $("ch-new").value, nw2 = $("ch-new2").value;
+  if (nw.length < 8) { err.textContent = "New password needs at least 8 characters."; return; }
+  if (nw !== nw2) { err.textContent = "The new passwords don't match."; return; }
+  try {
+    const checkKey = await unlockKeyWithPassword(pkg, cur);
+    const same = bufToB64(await exportKeyRaw(checkKey)) === bufToB64(await exportKeyRaw(vaultKey));
+    if (!same) throw new Error("mismatch");
+  } catch (e) { err.textContent = "Current password is wrong."; return; }
+  pkg = await rewrapForNewPassword(pkg, vaultKey, nw);
+  savePkg();
+  $("ch-cur").value = ""; $("ch-new").value = ""; $("ch-new2").value = "";
+  ok.textContent = "Master password changed. Your entries and fingerprint unlock are unchanged; backups you export from now on use the new password.";
+});
+
+/* ---------------- Backup export / import ---------------- */
+function validateBackup(obj){
+  return !!(obj && obj.app === "password-manager" && obj.version === 1 &&
+            obj.pw && obj.pw.salt && obj.pw.wrappedKey && obj.pw.wrapIv &&
+            obj.data && obj.data.iv && obj.data.data);
+}
+function exportBackup(){
+  const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  const d = new Date();
+  const stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  a.href = URL.createObjectURL(blob);
+  a.download = "password-manager-backup-" + stamp + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Encrypted backup downloaded.");
+}
+$("export-btn").addEventListener("click", exportBackup);
+function wireImport(btnId, fileId){
+  $(btnId).addEventListener("click", () => $(fileId).click());
+  $(fileId).addEventListener("change", async () => {
+    const file = $(fileId).files[0]; $(fileId).value = "";
+    if (!file) return;
+    let obj = null;
+    try { obj = JSON.parse(await file.text()); } catch (e) { /* handled below */ }
+    if (!validateBackup(obj)) { window.alert("That file doesn't look like a Password Manager backup. Nothing was changed."); return; }
+    if (!window.confirm("Import this backup? It replaces the vault currently on this device.")) return;
+    vaultKey = null; entries = [];
+    pkg = obj; savePkg();
+    refreshUnlockScreen(); show("unlock-screen");
+    toast("Backup imported. Unlock it with its master password.");
+  });
+}
+wireImport("setup-import-btn", "setup-import-file");
+wireImport("unlock-import-btn", "unlock-import-file");
+wireImport("settings-import-btn", "settings-import-file");
+
+/* ---------------- Auto-lock ---------------- */
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && vaultKey) lock();
+});
+window.addEventListener("pagehide", () => { if (vaultKey) lock(); });
+
+/* ---------------- Service worker + update notice ---------------- */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js");
+      reg.addEventListener("updatefound", () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", () => {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) {
+            $("update-banner").style.display = "flex";
+          }
+        });
+      });
+    } catch (e) { /* offline install still works without the SW in some browsers */ }
+  });
+}
+$("update-reload").addEventListener("click", () => window.location.reload());
+
+/* ---------------- Boot ---------------- */
+if (!subtle) {
+  document.body.innerHTML = '<div class="wrap"><div class="card"><h2>Browser not supported</h2>' +
+    '<p class="note">This vault needs a modern browser with encryption support (Web Crypto), opened over a secure connection. Try Chrome on your phone.</p></div></div>';
+} else {
+  loadPkg();
+  if (pkg) { refreshUnlockScreen(); show("unlock-screen"); }
+  else show("setup-screen");
+}
+</script>
+</body>
+</html>
