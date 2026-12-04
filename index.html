@@ -446,9 +446,10 @@ applyTheme(localStorage.getItem(THEME_KEY) || "system");
 /* ---------------- Live "passwords match" indicators ----------------
    Additive only: shows match state while typing. The submit-time
    mismatch blocks in the create / change handlers stay as they are. */
-function wireMatchCheck(aId, bId, outId){
+function wireMatchCheck(aId, bId, outId, errId){
   const a = $(aId), b = $(bId), out = $(outId);
   function update(){
+    if (errId) $(errId).textContent = "";
     if (!a.value || !b.value) { out.textContent = ""; out.className = "match"; return; }
     if (a.value === b.value) { out.textContent = "✓ Passwords match"; out.className = "match ok"; }
     else { out.textContent = "✗ Passwords don't match"; out.className = "match bad"; }
@@ -458,8 +459,9 @@ function wireMatchCheck(aId, bId, outId){
   update();
   return update;
 }
-const refreshSetupMatch = wireMatchCheck("setup-pw", "setup-pw2", "setup-match");
-const refreshChMatch = wireMatchCheck("ch-new", "ch-new2", "ch-match");
+const refreshSetupMatch = wireMatchCheck("setup-pw", "setup-pw2", "setup-match", "setup-err");
+const refreshChMatch = wireMatchCheck("ch-new", "ch-new2", "ch-match", "ch-err");
+$("ch-cur").addEventListener("input", () => { $("ch-err").textContent = ""; });
 
 /* ---------------- Setup ---------------- */
 $("setup-create").addEventListener("click", async () => {
@@ -493,6 +495,7 @@ async function tryPasswordUnlock(){
   }
 }
 $("unlock-pw-btn").addEventListener("click", tryPasswordUnlock);
+$("unlock-pw").addEventListener("input", () => { $("unlock-err").textContent = ""; });
 $("unlock-pw").addEventListener("keydown", e => { if (e.key === "Enter") tryPasswordUnlock(); });
 
 /* ---------------- Fingerprint (WebAuthn + PRF) ---------------- */
