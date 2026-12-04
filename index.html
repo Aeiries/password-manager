@@ -70,6 +70,13 @@ html[data-theme="dark"] .warn{background:#3a2f10;color:#f0d48a;border-color:#6b5
 .pw-row{display:flex;gap:8px;align-items:center}
 .pw-row input{flex:1}
 .pw-row button{flex:0 0 auto}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:52px}
+.eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  background:transparent;border:none;color:var(--muted);border-radius:9px;
+  padding:9px;display:flex;align-items:center;justify-content:center;line-height:0}
+.eye-btn:hover{color:var(--blue);background:var(--surface-2)}
+.eye-btn:focus-visible{outline:2px solid var(--blue);outline-offset:1px;color:var(--blue)}
 input[type="range"]{padding:0}
 .gen-out{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 #update-banner{display:none;background:var(--blue);color:#fff;border-radius:12px;
@@ -98,9 +105,15 @@ h2{margin:2px 0 4px;font-size:1.15rem}
     <p class="note">This app keeps your passwords in an <strong>encrypted vault on this device only</strong>. Nothing is sent anywhere, and the app ships with no data in it.</p>
     <div class="warn">Choose a master password you will remember. <strong>If you forget it, the vault cannot be recovered</strong> — not by this app, not by anyone. Your backup file is protected by this same password.</div>
     <label for="setup-pw">Master password (at least 8 characters; 12 or more is better)</label>
-    <input id="setup-pw" type="password" autocomplete="new-password">
+    <div class="pw-wrap">
+      <input id="setup-pw" type="password" autocomplete="new-password">
+      <button class="eye-btn" type="button" data-eye="setup-pw" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
     <label for="setup-pw2">Type it again</label>
-    <input id="setup-pw2" type="password" autocomplete="new-password">
+    <div class="pw-wrap">
+      <input id="setup-pw2" type="password" autocomplete="new-password">
+      <button class="eye-btn" type="button" data-eye="setup-pw2" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
     <div class="err" id="setup-err"></div>
     <button class="btn" id="setup-create" type="button">Create vault</button>
     <div class="divider"></div>
@@ -114,7 +127,10 @@ h2{margin:2px 0 4px;font-size:1.15rem}
     <h2>Unlock your vault</h2>
     <p class="note">Your vault is locked. Unlock it with your master password<span id="unlock-fp-note">, or with your fingerprint if you turned that on</span>.</p>
     <label for="unlock-pw">Master password</label>
-    <input id="unlock-pw" type="password" autocomplete="current-password">
+    <div class="pw-wrap">
+      <input id="unlock-pw" type="password" autocomplete="current-password">
+      <button class="eye-btn" type="button" data-eye="unlock-pw" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
     <div class="err" id="unlock-err"></div>
     <button class="btn" id="unlock-pw-btn" type="button">Unlock</button>
     <button class="btn secondary hidden" id="unlock-fp-btn" type="button">🔑 Unlock with fingerprint</button>
@@ -144,9 +160,9 @@ h2{margin:2px 0 4px;font-size:1.15rem}
     <label for="f-user">Username / email</label>
     <input id="f-user" type="text" autocomplete="off">
     <label for="f-pass">Password</label>
-    <div class="pw-row">
+    <div class="pw-wrap">
       <input id="f-pass" type="password" autocomplete="new-password">
-      <button class="icon-btn" id="f-pass-toggle" type="button">Show</button>
+      <button class="eye-btn" id="f-pass-toggle" type="button" data-eye="f-pass" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
     <button class="btn secondary" id="gen-open" type="button">🎲 Generate a strong password</button>
     <div id="gen-box" class="hidden">
@@ -187,11 +203,20 @@ h2{margin:2px 0 4px;font-size:1.15rem}
     <div class="divider"></div>
     <h2 style="font-size:1rem">Change master password</h2>
     <label for="ch-cur">Current master password</label>
-    <input id="ch-cur" type="password" autocomplete="current-password">
+    <div class="pw-wrap">
+      <input id="ch-cur" type="password" autocomplete="current-password">
+      <button class="eye-btn" type="button" data-eye="ch-cur" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
     <label for="ch-new">New master password (at least 8 characters)</label>
-    <input id="ch-new" type="password" autocomplete="new-password">
+    <div class="pw-wrap">
+      <input id="ch-new" type="password" autocomplete="new-password">
+      <button class="eye-btn" type="button" data-eye="ch-new" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
     <label for="ch-new2">New password again</label>
-    <input id="ch-new2" type="password" autocomplete="new-password">
+    <div class="pw-wrap">
+      <input id="ch-new2" type="password" autocomplete="new-password">
+      <button class="eye-btn" type="button" data-eye="ch-new2" aria-label="Show password"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
     <div class="err" id="ch-err"></div>
     <div class="okmsg" id="ch-ok"></div>
     <button class="btn secondary" id="ch-btn" type="button">Change master password</button>
@@ -349,6 +374,32 @@ function show(id){
   screens.forEach(s => $(s).classList.toggle("hidden", s !== id));
   window.scrollTo(0, 0);
 }
+
+/* ---------------- Show/hide (eye) toggles on password fields ---------------- */
+const EYE_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function setEye(btn, showing){
+  if (!btn) return;
+  btn.innerHTML = showing ? EYE_OFF_SVG : EYE_SVG;
+  btn.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+}
+document.querySelectorAll(".eye-btn[data-eye]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const f = $(btn.getAttribute("data-eye"));
+    if (!f) return;
+    const showIt = f.type === "password";
+    f.type = showIt ? "text" : "password";
+    setEye(btn, showIt);
+    f.focus();
+  });
+});
+function resetEyes(){
+  document.querySelectorAll(".eye-btn[data-eye]").forEach(btn => {
+    const f = $(btn.getAttribute("data-eye"));
+    if (f) f.type = "password";
+    setEye(btn, false);
+  });
+}
 function loadPkg(){
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -364,6 +415,7 @@ async function persistEntries(){
 }
 function lock(){
   vaultKey = null; entries = []; editingId = null;
+  resetEyes();
   $("unlock-pw").value = ""; $("search").value = ""; $("entry-list").innerHTML = "";
   if (pkg) { refreshUnlockScreen(); show("unlock-screen"); } else { show("setup-screen"); }
 }
@@ -601,7 +653,7 @@ function openEditor(id){
   $("f-name").value = e ? e.name : "";
   $("f-user").value = e ? e.username : "";
   $("f-pass").value = e ? e.password : "";
-  $("f-pass").type = "password"; $("f-pass-toggle").textContent = "Show";
+  $("f-pass").type = "password"; setEye($("f-pass-toggle"), false);
   $("f-url").value = e ? e.url : "";
   $("f-cat").value = e ? e.category : "";
   $("f-notes").value = e ? e.notes : "";
@@ -610,12 +662,6 @@ function openEditor(id){
   $("gen-box").classList.add("hidden");
   show("editor-screen");
 }
-$("f-pass-toggle").addEventListener("click", () => {
-  const f = $("f-pass");
-  const showIt = f.type === "password";
-  f.type = showIt ? "text" : "password";
-  $("f-pass-toggle").textContent = showIt ? "Hide" : "Show";
-});
 $("editor-cancel").addEventListener("click", () => { renderEntries(); show("vault-screen"); });
 $("editor-save").addEventListener("click", async () => {
   const name = $("f-name").value.trim();
@@ -669,7 +715,7 @@ $("gen-sym").addEventListener("change", () => { $("gen-out").value = generatePas
 $("gen-again").addEventListener("click", () => { $("gen-out").value = generatePassword(); });
 $("gen-use").addEventListener("click", () => {
   $("f-pass").value = $("gen-out").value;
-  $("f-pass").type = "text"; $("f-pass-toggle").textContent = "Hide";
+  $("f-pass").type = "text"; setEye($("f-pass-toggle"), true);
 });
 
 /* ---------------- Change master password ---------------- */
