@@ -234,6 +234,14 @@ h2{margin:2px 0 4px;font-size:1.15rem}
     <input type="file" id="settings-import-file" accept=".json,application/json" class="hidden">
 
     <div class="divider"></div>
+    <h2 style="font-size:1rem">Import from Google</h2>
+    <p class="note">In Chrome or Google Password Manager, use <strong>Export passwords</strong> to save a CSV file, then import it here. The file is read <strong>only on this device</strong> and is never uploaded anywhere. <strong>Warning:</strong> that CSV file itself is <strong>not encrypted</strong> — anyone who gets the file can read those passwords — so <strong>delete the CSV file right after importing</strong>.</p>
+    <button class="btn secondary" id="google-import-btn" type="button">Import from Google (CSV)</button>
+    <input type="file" id="google-import-file" accept=".csv,text/csv" class="hidden">
+    <div class="err" id="google-import-err"></div>
+    <div class="okmsg" id="google-import-msg"></div>
+
+    <div class="divider"></div>
     <button class="btn" id="settings-back" type="button">Back to vault</button>
   </section>
 
@@ -800,6 +808,111 @@ function wireImport(btnId, fileId){
 wireImport("setup-import-btn", "setup-import-file");
 wireImport("unlock-import-btn", "unlock-import-file");
 wireImport("settings-import-btn", "settings-import-file");
+
+/* ---------------- Import from Google / Chrome (CSV) ----------------
+   The export file is parsed in memory only: its contents are never
+   logged, stored, or sent anywhere. Imported logins join `entries`
+   and are saved through persistEntries() — the same encrypted save
+   path as manually added entries. */
+// === GOOGLE CSV IMPORT START ===
+/* Minimal RFC 4180 CSV parser: handles quoted fields, "" escapes,
+   commas and newlines inside quotes, and CRLF / LF / CR endings. */
+function parseCsv(text){
+  const rows = [];
+  let row = [], field = "", inQuotes = false, fieldQuoted = false;
+  function endField(){ row.push(field); field = ""; fieldQuoted = false; }
+  function endRow(){ endField(); rows.push(row); row = []; }
+  let i = 0;
+  if (text.charCodeAt(0) === 0xFEFF) i = 1; /* strip UTF-8 BOM */
+  for (; i < text.length; i++){
+    const c = text[i];
+    if (inQuotes){
+      if (c === '"'){
+        if (text[i + 1] === '"'){ field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
+    } else if (c === '"' && field === "" && !fieldQuoted){
+      inQuotes = true; fieldQuoted = true;
+    } else if (c === ","){ endField(); }
+    else if (c === "\r"){ if (text[i + 1] === "\n") i++; endRow(); }
+    else if (c === "\n"){ endRow(); }
+    else field += c;
+  }
+  if (field !== "" || row.length) endRow();
+  return rows;
+}
+function csvHost(url){
+  try {
+    const u = new URL(/^https?:\/\//i.test(url) ? url : "https://" + url);
+    return u.hostname || url;
+  } catch (e) { return url; }
+}
+/* Turn Google/Chrome export text into new entries.
+   Returns { added: [...], skipped: n }. Throws Error("not-google-csv")
+   if the header row has no username/password columns. Pure with respect
+   to `existing`: nothing is mutated, so a failed import changes nothing. */
+function googleCsvToEntries(text, existing){
+  const rows = parseCsv(String(text == null ? "" : text));
+  if (!rows.length) throw new Error("not-google-csv");
+  const header = rows[0].map(h => String(h).trim().toLowerCase());
+  function col(){ for (let k = 0; k < arguments.length; k++){ const j = header.indexOf(arguments[k]); if (j >= 0) return j; } return -1; }
+  const iName = col("name", "title");
+  const iUrl = col("url", "website", "site");
+  const iUser = col("username", "user", "login");
+  const iPass = col("password");
+  const iNote = col("note", "notes", "comment");
+  if (iUser < 0 || iPass < 0) throw new Error("not-google-csv");
+  function get(r, idx){ return idx >= 0 && idx < r.length ? String(r[idx]) : ""; }
+  const seen = new Set();
+  (existing || []).forEach(e => seen.add((e.url || "") + "\n" + (e.username || "") + "\n" + (e.password || "")));
+  const added = [];
+  let skipped = 0;
+  for (let r = 1; r < rows.length; r++){
+    const row = rows[r];
+    const username = get(row, iUser).trim();
+    const password = get(row, iPass);
+    if (!username && !password.trim()){ skipped++; continue; }
+    const url = get(row, iUrl).trim();
+    let name = get(row, iName).trim();
+    if (!name) name = url ? csvHost(url) : username;
+    const key = url + "\n" + username + "\n" + password;
+    if (seen.has(key)){ skipped++; continue; }
+    seen.add(key);
+    added.push({
+      id: bufToB64(randomBytes(12)),
+      created: Date.now(),
+      name: name,
+      username: username,
+      password: password,
+      url: url,
+      category: "",
+      notes: get(row, iNote).trim()
+    });
+  }
+  return { added: added, skipped: skipped };
+}
+// === GOOGLE CSV IMPORT END ===
+$("google-import-btn").addEventListener("click", () => $("google-import-file").click());
+$("google-import-file").addEventListener("change", async () => {
+  const file = $("google-import-file").files[0]; $("google-import-file").value = "";
+  const err = $("google-import-err"), msg = $("google-import-msg");
+  err.textContent = ""; msg.textContent = "";
+  if (!file) return;
+  let text = null;
+  try { text = await file.text(); } catch (e) { /* handled below */ }
+  if (text === null) { err.textContent = "Couldn't read that file. Nothing was imported."; return; }
+  let res = null;
+  try { res = googleCsvToEntries(text, entries); }
+  catch (e) { err.textContent = "That file doesn't look like a Google/Chrome password export. Nothing was imported."; return; }
+  if (res.added.length){
+    entries = entries.concat(res.added);
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    await persistEntries();
+    renderEntries();
+  }
+  msg.textContent = "Imported " + res.added.length + (res.added.length === 1 ? " login" : " logins") +
+    ". Skipped " + res.skipped + " (already in your vault or empty).";
+});
 
 /* ---------------- Auto-lock ---------------- */
 document.addEventListener("visibilitychange", () => {

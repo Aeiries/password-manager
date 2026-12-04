@@ -1,6 +1,6 @@
 /* Password Manager service worker — offline cache + auto-update.
    Bump CACHE_VERSION on every release so phones pick up the new build. */
-const CACHE_VERSION = "password-manager-v4";
+const CACHE_VERSION = "password-manager-v5";
 const CORE = [
   "./",
   "./index.html",
