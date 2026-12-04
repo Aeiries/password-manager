@@ -381,6 +381,26 @@ let vaultKey = null;     // CryptoKey, memory only
 let entries = [];        // decrypted entries, memory only
 let editingId = null;
 
+// === AUTOLOCK GUARD START ===
+/* Auto-lock suppression guard. Opening the system file picker (any
+   import) or a WebAuthn biometric prompt backgrounds this page on
+   Android, which fires visibilitychange/pagehide — without this guard
+   the vault locked itself the moment a picker or prompt opened, and
+   the import then ran against a locked vault (the "hit import, app
+   locks, nothing happens" bug). While the guard is fresh, the
+   auto-lock handlers skip locking. The guard is a deadline timestamp
+   re-checked inside the handlers (not just timers), and it always
+   expires, so a missed clear event can never leave the app unlocked
+   indefinitely. */
+const PICKER_GUARD_MS = 3 * 60 * 1000;  /* file picker / WebAuthn prompt */
+const EXPORT_GUARD_MS = 10 * 1000;      /* download prompt: brief cover */
+let guardUntil = 0;
+function suppressAutoLock(ms){ guardUntil = Math.max(guardUntil, Date.now() + ms); }
+function clearAutoLockGuard(){ guardUntil = 0; }
+function autoLockSuppressed(){ return Date.now() < guardUntil; }
+function openFilePicker(input){ suppressAutoLock(PICKER_GUARD_MS); input.click(); }
+// === AUTOLOCK GUARD END ===
+
 const $ = id => document.getElementById(id);
 const screens = ["setup-screen", "unlock-screen", "vault-screen", "editor-screen", "settings-screen"];
 function show(id){
@@ -512,6 +532,12 @@ function prfSupportedBasics(){
             typeof navigator.credentials.create === "function");
 }
 async function fingerprintEnroll(){
+  /* The system biometric prompt can background the page; keep the
+     auto-lock from firing mid-enrollment. */
+  suppressAutoLock(PICKER_GUARD_MS);
+  try { await fingerprintEnrollInner(); } finally { clearAutoLockGuard(); }
+}
+async function fingerprintEnrollInner(){
   const status = $("fp-status");
   if (!prfSupportedBasics()) {
     status.textContent = "Fingerprint unlock isn't available in this browser — it needs WebAuthn. Password unlock still works.";
@@ -554,6 +580,7 @@ async function fingerprintEnroll(){
   }
 }
 async function fingerprintPrfEval(credentialIdBuf, prfSaltBuf){
+  suppressAutoLock(PICKER_GUARD_MS);
   try {
     const assertion = await navigator.credentials.get({ publicKey: {
       challenge: randomBytes(32),
@@ -565,7 +592,7 @@ async function fingerprintPrfEval(credentialIdBuf, prfSaltBuf){
     const ext = assertion.getClientExtensionResults ? assertion.getClientExtensionResults() : {};
     if (ext.prf && ext.prf.results && ext.prf.results.first) return ext.prf.results.first;
     return null;
-  } catch (e) { return null; }
+  } catch (e) { return null; } finally { clearAutoLockGuard(); }
 }
 async function fingerprintUnlock(){
   const err = $("unlock-err"); err.textContent = "";
@@ -785,13 +812,14 @@ function exportBackup(){
   const stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   a.href = URL.createObjectURL(blob);
   a.download = "password-manager-backup-" + stamp + ".json";
+  suppressAutoLock(EXPORT_GUARD_MS); /* a download prompt can background the page on Android */
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast("Encrypted backup downloaded.");
 }
 $("export-btn").addEventListener("click", exportBackup);
 function wireImport(btnId, fileId){
-  $(btnId).addEventListener("click", () => $(fileId).click());
+  $(btnId).addEventListener("click", () => openFilePicker($(fileId)));
   $(fileId).addEventListener("change", async () => {
     const file = $(fileId).files[0]; $(fileId).value = "";
     if (!file) return;
@@ -892,7 +920,7 @@ function googleCsvToEntries(text, existing){
   return { added: added, skipped: skipped };
 }
 // === GOOGLE CSV IMPORT END ===
-$("google-import-btn").addEventListener("click", () => $("google-import-file").click());
+$("google-import-btn").addEventListener("click", () => openFilePicker($("google-import-file")));
 $("google-import-file").addEventListener("change", async () => {
   const file = $("google-import-file").files[0]; $("google-import-file").value = "";
   const err = $("google-import-err"), msg = $("google-import-msg");
@@ -915,10 +943,23 @@ $("google-import-file").addEventListener("change", async () => {
 });
 
 /* ---------------- Auto-lock ---------------- */
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && vaultKey) lock();
+// === AUTOLOCK LISTENERS START ===
+/* When a picker closes, picking a file fires `change` on the input and
+   cancelling fires `cancel`; either way focus also returns to the
+   window. All three clear the guard so normal auto-lock resumes at
+   once instead of waiting for the guard deadline. */
+window.addEventListener("focus", clearAutoLockGuard);
+["setup-import-file", "unlock-import-file", "settings-import-file", "google-import-file"].forEach(id => {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener("change", clearAutoLockGuard);
+  el.addEventListener("cancel", clearAutoLockGuard);
 });
-window.addEventListener("pagehide", () => { if (vaultKey) lock(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && vaultKey && !autoLockSuppressed()) lock();
+});
+window.addEventListener("pagehide", () => { if (vaultKey && !autoLockSuppressed()) lock(); });
+// === AUTOLOCK LISTENERS END ===
 
 /* ---------------- Service worker + update notice ---------------- */
 if ("serviceWorker" in navigator) {
